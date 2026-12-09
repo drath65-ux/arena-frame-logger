@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Deck Builder</title>
+<style>
+:root{--bg:#141012;--panel:#211a1d;--panel2:#2b2226;--line:#3a2e32;--ink:#f3ebe6;--mute:#a8988f;--acc:#c8323c;--ok:#7bc47f;--warn:#ffb36b;--bad:#ff6b6b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button.on,button.pri{background:var(--acc);border-color:var(--acc)}
+button:disabled{opacity:.4}
+select,input[type=search],input[type=text]{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px}
+textarea{width:100%;min-height:180px;border-radius:10px;border:1px solid var(--line);background:#0d0a0b;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace}
+header{position:sticky;top:0;z-index:5;background:rgba(20,16,18,.97);border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:6px;padding:8px 10px}
+.tabs button{flex:1}
+.deckname{padding:0 12px 8px;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deckname b{color:var(--ink)}
+.view{display:none;padding:10px 10px 90px}.view.show{display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.chips button{min-height:36px;padding:0 10px;border-radius:18px}
+.pip{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#111}
+.pW{background:#f6eec8}.pU{background:#7fb6e8}.pB{background:#a99aa6}.pR{background:#f08a6b}.pG{background:#7bc47f}.pC{background:#c9c3bd}.pM{background:linear-gradient(135deg,#f6d67a,#d38be0)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.card{position:relative;border-radius:8px;overflow:hidden;background:var(--panel)}
+.card .im{width:100%;aspect-ratio:488/680;object-fit:cover;display:block;background:var(--panel2)}
+.card .ph{width:100%;aspect-ratio:488/680;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:12px;color:var(--mute);background:var(--panel2)}
+.card .own{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.8);border-radius:10px;padding:1px 7px;font-size:12px}
+.card .ind{position:absolute;top:4px;right:4px;background:var(--ok);color:#0d1a0e;font-weight:800;border-radius:10px;padding:1px 8px;font-size:13px}
+.card .ill{position:absolute;bottom:4px;left:4px;background:var(--bad);color:#200;font-weight:700;border-radius:8px;padding:0 6px;font-size:11px}
+.card .minus{position:absolute;bottom:4px;right:4px;min-height:30px;width:34px;padding:0;border-radius:15px;background:rgba(0,0,0,.8);font-size:18px}
+.more{margin:12px auto;display:block}
+.muted{color:var(--mute);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.stat{background:var(--panel);border-radius:10px;padding:8px;text-align:center}
+.stat b{display:block;font-size:20px}
+.stat.bad b{color:var(--warn)}
+.curve{display:flex;align-items:flex-end;gap:4px;height:90px;background:var(--panel);border-radius:10px;padding:8px 8px 22px;position:relative;margin-bottom:10px}
+.curve div{flex:1;background:var(--acc);border-radius:4px 4px 0 0;position:relative;min-height:2px}
+.curve div span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mute)}
+.curve div i{position:absolute;top:-16px;left:0;right:0;text-align:center;font-size:11px;font-style:normal}
+h3{margin:14px 0 6px;font-size:15px;color:var(--mute)}
+.line{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.line .n{width:26px;text-align:right;font-weight:700}
+.line .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line .mv{color:var(--mute);font-size:12px;width:22px;text-align:right}
+.line button{min-height:32px;width:34px;padding:0;font-size:18px}
+.flag{font-size:11px;border-radius:6px;padding:0 5px;margin-left:4px}
+.flag.bad{background:var(--bad);color:#200}.flag.warn{background:var(--warn);color:#210}
+.deckitem{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:10px;padding:10px;margin-bottom:8px}
+.deckitem .nm{flex:1}
+.deckitem.cur{outline:2px solid var(--acc)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.sheet .box{background:var(--panel);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
+.sheet img{width:min(320px,80%);display:block;margin:0 auto 10px;border-radius:12px}
+.oracle{white-space:pre-wrap;font-size:14px;background:var(--panel2);border-radius:10px;padding:10px;margin:8px 0}
+.ctr{display:flex;align-items:center;gap:8px;justify-content:space-between;background:var(--panel2);border-radius:10px;padding:6px 10px;margin:6px 0}
+.ctr b{font-size:18px;min-width:30px;text-align:center}
+.ctr button{width:44px;padding:0;font-size:20px}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0d0a0b;border-top:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center}
+.bar .t{flex:1;font-size:14px}
+.prog{font-size:13px;color:var(--warn);padding:4px 12px}
+</style></head><body>
+<header>
+  <div class="tabs"><button data-tab="coll" class="on">Cards</button><button data-tab="deck">Deck</button><button data-tab="decks">My decks</button></div>
+  <div class="deckname" id="deckname"></div>
+  <div class="prog" id="prog" hidden></div>
+</header>
+
+<section class="view show" id="v-coll">
+  <div class="row"><input type="search" id="q" placeholder="Search names or rules text" style="flex:1"></div>
+  <div class="row chips" id="colors"></div>
+  <div class="row chips" id="mvs"></div>
+  <div class="row">
+    <select id="type"><option value="">All types</option><option>Creature</option><option>Instant</option><option>Sorcery</option><option>Enchantment</option><option>Artifact</option><option>Planeswalker</option><option>Land</option><option>Battle</option></select>
+    <select id="rarity"><option value="">All rarities</option><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="mythic">Mythic</option></select>
+    <select id="sort"><option value="name">Sort: name</option><option value="mv">Sort: mana value</option><option value="color">Sort: color</option><option value="type">Sort: type</option><option value="rarity">Sort: rarity</option><option value="owned">Sort: copies owned</option></select>
+  </div>
+  <div class="row chips">
+    <button id="f-std" class="on">Standard legal</button>
+    <button id="f-own" class="on">Owned</button>
+    <button id="f-deck">In deck</button>
+    <button id="f-reset">Clear filters</button>
+  </div>
+  <div class="muted" id="count"></div>
+  <div class="grid" id="grid"></div>
+  <button class="more" id="more" hidden>Show more</button>
+</section>
+
+<section class="view" id="v-deck">
+  <div class="row"><input type="text" id="dname" style="flex:1" aria-label="Deck name"><button id="d-export" class="pri">Copy for Arena</button></div>
+  <div class="stats" id="dstats"></div>
+  <div class="curve" id="curve"></div>
+  <div class="muted" id="dcolors"></div>
+  <div id="dlist"></div>
+</section>
+
+<section class="view" id="v-decks">
+  <div class="row"><button id="k-new" class="pri">New empty deck</button><button id="k-paste">Paste a deck</button></div>
+  <div id="decklist"></div>
+  <h3>Collection</h3>
+  <p class="muted" id="collinfo"></p>
+  <div class="row"><button id="k-untapped">Load Untapped export file</button><button id="k-refresh">Re-download card data</button></div>
+  <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
+</section>
+
+<div class="sheet" id="sheet"><div class="box" id="sheetbox"></div></div>
+<div class="bar"><span class="t" id="bartxt"></span><button id="bar-deck">View deck</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BASICS=new Set(['Plains','Island','Swamp','Mountain','Forest','Wastes','Snow-Covered Plains','Snow-Covered Island','Snow-Covered Swamp','Snow-Covered Mountain','Snow-Covered Forest']);
+const A=window.Android||{load:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},save:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},asset:()=>'',scryfall:()=>{},copy:t=>{try{navigator.clipboard.writeText(t)}catch(e){}},toast:t=>console.log(t)};
+const key=n=>n.toLowerCase().split(' // ')[0].trim();
+
+// ---------- state ----------
+let S;            // {coll:{name:count}, decks:{id:{name,cards:{name:{n,set,num}}}}, cur:id, filters:{...}}
+let C={};         // card cache: key(name) -> meta
+function loadState(){
+  try{S=JSON.parse(A.load('state')||'null')}catch(e){S=null}
+  if(!S||!S.coll){
+    let seed={};try{seed=JSON.parse(A.asset('collection_seed.json')||'{}')}catch(e){}
+    S={coll:seed,decks:{},cur:null,filters:{}};
+  }
+  try{C=JSON.parse(A.load('cards')||'{}')||{}}catch(e){C={}}
+  if(!S.cur||!S.decks[S.cur]){const id=newId();S.decks[id]={name:'New deck',cards:{}};S.cur=id;}
+}
+let saveT=0;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>A.save('state',JSON.stringify(S)),250);}
+function saveCards(){A.save('cards',JSON.stringify(C));}
+function newId(){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+const deck=()=>S.decks[S.cur];
+
+// ---------- Scryfall lookups ----------
+const pending={};let reqN=0;
+window.__sf=(id,status,text)=>{const p=pending[id];delete pending[id];if(p)p(status,text);};
+function sfPost(body){return new Promise(res=>{const id='r'+(++reqN);pending[id]=(st,tx)=>res({st,tx});A.scryfall(id,JSON.stringify(body));});}
+function slim(c){
+  const f=(c.card_faces&&c.card_faces[0])||{};
+  const iu=c.image_uris||f.image_uris||{};
+  const oracle=c.oracle_text!=null?c.oracle_text:(c.card_faces||[]).map(x=>x.name+'\n'+(x.oracle_text||'')).join('\n\n');
+  return {n:c.name,mv:c.cmc||0,ci:c.color_identity||[],c:c.colors||f.colors||[],t:c.type_line||f.type_line||'',r:c.rarity||'',
+    img:iu.normal||'',big:iu.large||iu.normal||'',o:oracle,m:c.mana_cost!=null?c.mana_cost:(f.mana_cost||''),std:(c.legalities||{}).standard==='legal',pt:c.power!=null?c.power+'/'+c.toughness:''};
+}
+let fetching=false;
+async function fetchMissing(names,force){
+  const want=[...new Set(names)].filter(n=>force||!C[key(n)]);
+  if(!want.length||fetching)return;
+  fetching=true;const prog=$('#prog');prog.hidden=false;
+  let done=0,miss=[];
+  for(let i=0;i<want.length;i+=75){
+    const chunk=want.slice(i,i+75);
+    prog.textContent=`Downloading card data from Scryfall… ${done}/${want.length}`;
+    const {st,tx}=await sfPost({identifiers:chunk.map(n=>({name:n.split(' // ')[0]}))});
+    if(st!==200){prog.textContent='Card data download failed (offline?). Pictures and filters need it; try again from My decks.';fetching=false;return;}
+    let j={};try{j=JSON.parse(tx)}catch(e){}
+    for(const c of j.data||[]){const m=slim(c);C[key(c.name)]=m;}
+    for(const nf of j.not_found||[])miss.push(nf.name);
+    // map requested names that differ from Scryfall's (e.g. front face only)
+    for(const n of chunk){if(!C[key(n)]){const hit=(j.data||[]).find(c=>key(c.name)===key(n)||(c.card_faces||[]).some(f=>key(f.name)===key(n)));if(hit)C[key(n)]=slim(hit);}}
+    done+=chunk.length;
+    await new Promise(r=>setTimeout(r,120));
+  }
+  saveCards();fetching=false;
+  prog.hidden=!miss.length;prog.textContent=miss.length?`Scryfall didn't know ${miss.length} card(s): ${miss.slice(0,5).join(', ')}${miss.length>5?'…':''}`:'';
+  render();
+}
+
+// ---------- filters ----------
+const F=()=>S.filters;
+const COLORS=['W','U','B','R','G','C','M'];
+function initFilters(){
+  const f=Object.assign({colors:[],mv:[],type:'',rarity:'',sort:'name',std:true,own:true,inDeck:false,q:''},S.filters||{});
+  S.filters=f;
+  $('#colors').innerHTML=COLORS.map(c=>`<button data-c="${c}" aria-label="${c}"><span class="pip p${c}">${c==='M'?'2+':c}</span></button>`).join('');
+  $('#mvs').innerHTML=['0','1','2','3','4','5','6','7+'].map(m=>`<button data-mv="${m}">${m}</button>`).join('');
+  syncFilterUi();
+}
+function syncFilterUi(){
+  const f=F();
+  $$('#colors button').forEach(b=>b.classList.toggle('on',f.colors.includes(b.dataset.c)));
+  $$('#mvs button').forEach(b=>b.classList.toggle('on',f.mv.includes(b.dataset.mv)));
+  $('#type').value=f.type;$('#rarity').value=f.rarity;$('#sort').value=f.sort;$('#q').value=f.q;
+  $('#f-std').classList.toggle('on',f.std);$('#f-own').classList.toggle('on',f.own);$('#f-deck').classList.toggle('on',f.inDeck);
+}
+const RAR={mythic:0,rare:1,uncommon:2,common:3,special:4,bonus:4};
+const colorRank=m=>{if(!m)return 9;const ci=m.ci;if(!ci.length)return 6;if(ci.length>1)return 5;return 'WUBRG'.indexOf(ci[0]);};
+const typeRank=t=>{const o=['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Battle','Land'];for(let i=0;i<o.length;i++)if(t.includes(o[i]))return i;return 9;};
+function owned(n){return BASICS.has(n)?99:(S.coll[n]||0);}
+function inDeck(n){const c=deck().cards[n];return c?c.n:0;}
+function allNames(){
+  const set=new Set(Object.keys(S.coll).filter(n=>S.coll[n]>0));
+  for(const d of Object.values(S.decks))for(const n of Object.keys(d.cards))set.add(n);
+  ['Plains','Island','Swamp','Mountain','Forest'].forEach(b=>set.add(b));
+  return [...set];
+}
+function filtered(){
+  const f=F(),q=f.q.trim().toLowerCase();
+  let list=allNames().filter(n=>{
+    const m=C[key(n)];
+    if(f.own&&owned(n)<=0&&!inDeck(n))return false;
+    if(f.inDeck&&!inDeck(n))return false;
+    if(q&&!(n.toLowerCase().includes(q)||(m&&(m.o.toLowerCase().includes(q)||m.t.toLowerCase().includes(q)))))return false;
+    if(!m)return !(f.colors.length||f.mv.length||f.type||f.rarity||f.std);
+    if(f.std&&!m.std)return false;
+    if(f.type&&!m.t.includes(f.type))return false;
+    if(f.rarity&&m.r!==f.rarity)return false;
+    if(f.mv.length){const v=m.t.includes('Land')?-1:(m.mv>=7?'7+':String(m.mv));if(!f.mv.includes(String(v)))return false;}
+    if(f.colors.length){
+      const ci=m.ci;let ok=false;
+      for(const c of f.colors){if(c==='C'&&!ci.length)ok=true;else if(c==='M'&&ci.length>1)ok=true;else if(ci.includes(c))ok=true;}
+      if(!ok)return false;
+    }
+    return true;
+  });
+  const by={
+    name:(a,b)=>a.localeCompare(b),
+    mv:(a,b)=>((C[key(a)]||{}).mv||0)-((C[key(b)]||{}).mv||0)||a.localeCompare(b),
+    color:(a,b)=>colorRank(C[key(a)])-colorRank(C[key(b)])||a.localeCompare(b),
+    type:(a,b)=>typeRank((C[key(a)]||{t:''}).t)-typeRank((C[key(b)]||{t:''}).t)||a.localeCompare(b),
+    rarity:(a,b)=>(RAR[(C[key(a)]||{}).r]??5)-(RAR[(C[key(b)]||{}).r]??5)||a.localeCompare(b),
+    owned:(a,b)=>owned(b)-owned(a)||a.localeCompare(b)};
+  return list.sort(by[f.sort]||by.name);
+}
+
+// ---------- render: cards ----------
+let shown=60;
+function tile(n){
+  const m=C[key(n)],o=owned(n),d=inDeck(n);
+  const pic=m&&m.img?`<img class="im" loading="lazy" src="${esc(m.img)}" alt="${esc(n)}">`:`<div class="ph">${esc(n)}</div>`;
+  return `<div class="card" data-n="${esc(n)}">${pic}<span class="own">${BASICS.has(n)?'∞':o+'×'}</span>${d?`<span class="ind">${d}</span>`:''}${m&&!m.std?'<span class="ill">not Std</span>':''}${d?'<button class="minus" data-act="minus" aria-label="Remove one">−</button>':''}</div>`;
+}
+function renderGrid(){
+  const list=filtered();
+  $('#count').textContent=`${list.length} cards · tap to add to "${deck().name}", hold for details`;
+  $('#grid').innerHTML=list.slice(0,shown).map(tile).join('')||'<p class="muted">No cards match. Try clearing filters.</p>';
+  $('#more').hidden=list.length<=shown;
+}
+
+// ---------- render: deck ----------
+function deckStats(){
+  const cards=deck().cards;let total=0,lands=0,curve=[0,0,0,0,0,0,0,0],colors={W:0,U:0,B:0,R:0,G:0},types={};
+  for(const [n,c] of Object.entries(cards)){
+    total+=c.n;const m=C[key(n)];if(!m)continue;
+    const T=['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Battle','Land'].find(t=>m.t.includes(t))||'Other';
+    types[T]=(types[T]||0)+c.n;
+    if(m.t.includes('Land')){lands+=c.n;continue;}
+    curve[Math.min(7,Math.round(m.mv))]+=c.n;
+    for(const p of (m.m.match(/\{[^}]+\}/g)||[]))for(const k of 'WUBRG')if(p.includes(k))colors[k]+=c.n;
+  }
+  return {total,lands,curve,colors,types};
+}
+function renderDeck(){
+  const d=deck(),st=deckStats();
+  $('#dname').value=d.name;
+  const pct=st.total?Math.round(st.lands/st.total*100):0;
+  const over=Object.entries(d.cards).filter(([n,c])=>!BASICS.has(n)&&c.n>4).length;
+  const illegal=Object.keys(d.cards).filter(n=>C[key(n)]&&!C[key(n)].std).length;
+  const short=Object.entries(d.cards).filter(([n,c])=>!BASICS.has(n)&&c.n>owned(n)).length;
+  $('#dstats').innerHTML=[
+    [st.total,'cards',st.total<60],[st.lands+' · '+pct+'%','lands',st.total&&(pct<34||pct>44)],
+    [illegal,'not Standard',illegal>0],[short,'need crafting',short>0]].map(([v,l,b])=>`<div class="stat ${b?'bad':''}"><b>${v}</b>${l}</div>`).join('');
+  const mx=Math.max(1,...st.curve);
+  $('#curve').innerHTML=st.curve.map((v,i)=>`<div style="height:${v/mx*100}%"><i>${v||''}</i><span>${i===7?'7+':i}</span></div>`).join('');
+  const cols=Object.entries(st.colors).filter(([,v])=>v);
+  $('#dcolors').innerHTML=(cols.length?'Color symbols in costs: '+cols.map(([k,v])=>`<span class="pip p${k}">${k}</span> ${v}`).join('  '):'')+(over?` · <span class="flag bad">${over} card(s) over 4 copies</span>`:'');
+  const groups={};
+  for(const [n,c] of Object.entries(d.cards)){
+    const m=C[key(n)];const T=m?(['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Battle','Land'].find(t=>m.t.includes(t))||'Other'):'Unknown';
+    (groups[T]=groups[T]||[]).push([n,c,m]);
+  }
+  const order=['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Battle','Land','Other','Unknown'];
+  $('#dlist').innerHTML=order.filter(t=>groups[t]).map(t=>{
+    const rows=groups[t].sort((a,b)=>((a[2]||{}).mv||0)-((b[2]||{}).mv||0)||a[0].localeCompare(b[0]));
+    const cnt=rows.reduce((s,r)=>s+r[1].n,0);
+    return `<h3>${t==='Other'?'Other':t+(t.endsWith('y')?'':'s')} (${cnt})</h3>`+rows.map(([n,c,m])=>{
+      const flags=(m&&!m.std?'<span class="flag bad">not Std</span>':'')+(!BASICS.has(n)&&c.n>owned(n)?`<span class="flag warn">own ${owned(n)}</span>`:'');
+      return `<div class="line" data-n="${esc(n)}"><span class="n">${c.n}</span><button data-act="minus" aria-label="Remove one">−</button><button data-act="plus" aria-label="Add one">+</button><span class="nm" data-act="info">${esc(n)}${flags}</span><span class="mv">${m&&!m.t.includes('Land')?m.mv:''}</span></div>`;
+    }).join('');
+  }).join('')||'<p class="muted">Empty deck. Go to Cards and tap cards to add them, or paste a deck in My decks.</p>';
+}
+
+// ---------- render: decks ----------
+function renderDecks(){
+  const ids=Object.keys(S.decks);
+  $('#decklist').innerHTML=ids.map(id=>{const d=S.decks[id];const n=Object.values(d.cards).reduce((s,c)=>s+c.n,0);
+    return `<div class="deckitem ${id===S.cur?'cur':''}" data-id="${id}"><span class="nm"><b>${esc(d.name)}</b><br><span class="muted">${n} cards${id===S.cur?' · editing':''}</span></span><button data-act="open">Open</button><button data-act="copy">Copy</button><button data-act="del" aria-label="Delete deck">✕</button></div>`;}).join('');
+  const kinds=Object.values(S.coll).filter(v=>v>0).length,copies=Object.values(S.coll).reduce((s,v)=>s+v,0);
+  const known=Object.keys(S.coll).filter(n=>C[key(n)]).length;
+  $('#collinfo').textContent=`${kinds} different cards, ${copies} copies. Card data downloaded for ${known}. Pasting a deck adds any cards it has that aren't here yet (or more copies than recorded).`;
+}
+function render(){
+  const d=deck(),total=Object.values(d.cards).reduce((s,c)=>s+c.n,0);
+  $('#deckname').innerHTML=`Editing <b>${esc(d.name)}</b> · ${total} cards`;
+  $('#bartxt').textContent=`${d.name}: ${total} cards`;
+  const tab=$('.tabs .on').dataset.tab;
+  if(tab==='coll')renderGrid();else if(tab==='deck')renderDeck();else renderDecks();
+}
+
+// ---------- actions ----------
+function add(n,delta){
+  const d=deck(),c=d.cards[n]||{n:0};
+  const max=BASICS.has(n)?99:Math.max(4,0);
+  c.n=Math.max(0,Math.min(max,c.n+delta));
+  if(delta>0&&!BASICS.has(n)&&c.n>owned(n))A.toast(`You own ${owned(n)} — this copy needs a wildcard`);
+  if(c.n)d.cards[n]=c;else delete d.cards[n];
+  save();render();
+}
+function parseDeck(text){
+  const out={},lines=text.split(/\r?\n/);let section='deck';
+  for(let raw of lines){
+    const l=raw.trim();if(!l)continue;
+    const low=l.toLowerCase();
+    if(/^(deck|main|maindeck)$/.test(low)){section='deck';continue;}
+    if(/^(sideboard|companion|commander|about)$/.test(low)){section=low;continue;}
+    if(/^name\s/.test(low))continue;
+    const m=l.match(/^(\d+)x?\s+(.+?)(?:\s+\(([A-Za-z0-9_]+)\)\s*(\S+))?\s*$/);
+    if(!m)continue;
+    const n=m[2].replace(/\s+\*F\*$/,'').trim(),k=section==='deck'||section==='commander'||section==='companion'?'main':'side';
+    if(k!=='main')continue;
+    const prev=out[n];out[n]={n:(prev?prev.n:0)+(+m[1]),set:m[3]||(prev&&prev.set)||'',num:m[4]||(prev&&prev.num)||''};
+  }
+  return out;
+}
+function exportDeck(d){
+  const lines=Object.entries(d.cards).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,c])=>`${c.n} ${n}${c.set&&c.num?` (${c.set.toUpperCase()}) ${c.num}`:''}`);
+  return 'Deck\n'+lines.join('\n');
+}
+function addToCollection(cards){
+  let added=0;
+  for(const [n,c] of Object.entries(cards)){if(BASICS.has(n))continue;const have=S.coll[n]||0,want=Math.min(4,c.n);if(want>have){S.coll[n]=want;added+=want-have;}}
+  return added;
+}
+
+// ---------- sheets ----------
+let sheetOpen=false;
+function openSheet(html){$('#sheetbox').innerHTML=html;$('#sheet').classList.add('show');sheetOpen=true;}
+function closeSheet(){$('#sheet').classList.remove('show');sheetOpen=false;}
+window.onBack=()=>{if(sheetOpen){closeSheet();return true;}const t=$('.tabs .on').dataset.tab;if(t!=='coll'){setTab('coll');return true;}return false;};
+function cardSheet(n){
+  const m=C[key(n)];
+  openSheet(`${m&&m.big?`<img src="${esc(m.big)}" alt="${esc(n)}">`:''}<h2 style="margin:4px 0">${esc(n)}</h2>
+  <div class="muted">${m?esc(m.m+'  ·  '+m.t+(m.pt?'  ·  '+m.pt:'')+'  ·  '+m.r)+(m.std?'':'  ·  <span class="flag bad">not Standard legal</span>'):'No card data yet.'}</div>
+  ${m?`<div class="oracle">${esc(m.o)}</div>`:''}
+  <div class="ctr"><span>In "${esc(deck().name)}"</span><span><button data-s="dm">−</button> <b id="s-d">${inDeck(n)}</b> <button data-s="dp">+</button></span></div>
+  ${BASICS.has(n)?'':`<div class="ctr"><span>Copies you own</span><span><button data-s="om">−</button> <b id="s-o">${owned(n)}</b> <button data-s="op">+</button></span></div>`}
+  <button style="width:100%;margin-top:8px" data-s="close">Close</button>`);
+  $('#sheetbox').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const a=b.dataset.s;
+    if(a==='close')return closeSheet();
+    if(a==='dm'||a==='dp'){add(n,a==='dp'?1:-1);$('#s-d').textContent=inDeck(n);}
+    if(a==='om'||a==='op'){S.coll[n]=Math.max(0,Math.min(4,(S.coll[n]||0)+(a==='op'?1:-1)));save();$('#s-o').textContent=owned(n);render();}
+  };
+}
+function pasteSheet(){
+  openSheet(`<h2 style="margin:4px 0">Paste a deck</h2><p class="muted">In Arena, open the deck and use Export, then paste it here. Any cards you don't have recorded get added to your collection.</p>
+  <input type="text" id="p-name" placeholder="Deck name" style="width:100%;margin-bottom:8px">
+  <textarea id="p-text" placeholder="Deck&#10;4 Reassembling Skeleton (FDN) 182&#10;..."></textarea>
+  <div class="row" style="margin-top:8px"><button class="pri" data-s="go">Save deck</button><button data-s="file">Open a .txt file</button><button data-s="close">Cancel</button></div>`);
+  $('#sheetbox').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;
+    if(b.dataset.s==='close')return closeSheet();
+    if(b.dataset.s==='file'){fileMode='deck';$('#file').click();return;}
+    if(b.dataset.s==='go'){
+      const cards=parseDeck($('#p-text').value);const n=Object.keys(cards).length;
+      if(!n){A.toast('No cards found in that text');return;}
+      const id=newId();S.decks[id]={name:$('#p-name').value.trim()||'Pasted deck',cards};S.cur=id;
+      const added=addToCollection(cards);save();closeSheet();
+      A.toast(`Saved ${Object.values(cards).reduce((s,c)=>s+c.n,0)} cards${added?`, added ${added} copies to your collection`:''}`);
+      fetchMissing(Object.keys(cards));setTab('deck');
+    }
+  };
+}
+
+// ---------- files ----------
+let fileMode='';
+$('#file').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  const text=await f.text();
+  if(fileMode==='deck'){const t=$('#p-text');if(t)t.value=text;return;}
+  // Untapped export from the console script: [{name,id,pips:[classes]}]
+  try{
+    const arr=JSON.parse(text);const filled=cls=>/jrLwyQ$/.test(cls);
+    const counts={};for(const c of arr){const k=(c.pips||[]).filter(filled).length;counts[c.name]=Math.min(4,(counts[c.name]||0)+k);}
+    let changed=0;for(const [n,k] of Object.entries(counts)){if(k>(S.coll[n]||0)){S.coll[n]=k;changed++;}}
+    save();A.toast(`Collection updated: ${changed} cards raised`);fetchMissing(Object.keys(counts));render();
+  }catch(err){A.toast('That file is not an Untapped export');}
+});
+
+// ---------- events ----------
+function setTab(t){$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$$('.view').forEach(v=>v.classList.toggle('show',v.id==='v-'+t));window.scrollTo(0,0);render();}
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$('#bar-deck').addEventListener('click',()=>setTab('deck'));
+$('#colors').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const f=F(),c=b.dataset.c;f.colors=f.colors.includes(c)?f.colors.filter(x=>x!==c):[...f.colors,c];shown=60;syncFilterUi();save();render();});
+$('#mvs').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;const f=F(),c=b.dataset.mv;f.mv=f.mv.includes(c)?f.mv.filter(x=>x!==c):[...f.mv,c];shown=60;syncFilterUi();save();render();});
+for(const [id,k] of [['type','type'],['rarity','rarity'],['sort','sort']])$('#'+id).addEventListener('change',e=>{F()[k]=e.target.value;shown=60;save();render();});
+let qT=0;$('#q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{F().q=e.target.value;shown=60;save();render();},200);});
+for(const [id,k] of [['f-std','std'],['f-own','own'],['f-deck','inDeck']])$('#'+id).addEventListener('click',()=>{F()[k]=!F()[k];shown=60;syncFilterUi();save();render();});
+$('#f-reset').addEventListener('click',()=>{Object.assign(F(),{colors:[],mv:[],type:'',rarity:'',std:true,own:true,inDeck:false,q:''});shown=60;syncFilterUi();save();render();});
+$('#more').addEventListener('click',()=>{shown+=60;renderGrid();});
+// tap = +1, hold = details
+let holdT=0,held=false;
+$('#grid').addEventListener('pointerdown',e=>{const c=e.target.closest('.card');if(!c||e.target.closest('[data-act]'))return;held=false;holdT=setTimeout(()=>{held=true;cardSheet(c.dataset.n);},450);});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('#grid').addEventListener(t,()=>clearTimeout(holdT)));
+$('#grid').addEventListener('scroll',()=>clearTimeout(holdT),{passive:true});
+window.addEventListener('scroll',()=>clearTimeout(holdT),{passive:true});
+$('#grid').addEventListener('contextmenu',e=>e.preventDefault());
+$('#grid').addEventListener('error',e=>{const im=e.target;if(im.tagName!=='IMG')return;const d=document.createElement('div');d.className='ph';d.textContent=im.alt;im.replaceWith(d);},true);
+$('#grid').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;if(held){held=false;return;}
+  if(e.target.closest('[data-act=minus]'))add(c.dataset.n,-1);else add(c.dataset.n,1);});
+$('#dlist').addEventListener('click',e=>{const l=e.target.closest('.line'),a=e.target.closest('[data-act]');if(!l||!a)return;const n=l.dataset.n;
+  if(a.dataset.act==='minus')add(n,-1);else if(a.dataset.act==='plus')add(n,1);else cardSheet(n);});
+$('#dname').addEventListener('change',e=>{deck().name=e.target.value.trim()||'Untitled deck';save();render();});
+$('#d-export').addEventListener('click',()=>A.copy(exportDeck(deck())));
+$('#k-new').addEventListener('click',()=>{const id=newId();S.decks[id]={name:'New deck',cards:{}};S.cur=id;save();setTab('deck');});
+$('#k-paste').addEventListener('click',pasteSheet);
+$('#k-untapped').addEventListener('click',()=>{fileMode='untapped';$('#file').click();});
+$('#k-refresh').addEventListener('click',()=>fetchMissing(allNames(),true));
+$('#decklist').addEventListener('click',e=>{const it=e.target.closest('.deckitem'),a=e.target.closest('[data-act]');if(!it||!a)return;const id=it.dataset.id;
+  if(a.dataset.act==='open'){S.cur=id;save();setTab('deck');}
+  if(a.dataset.act==='copy'){const c=JSON.parse(JSON.stringify(S.decks[id]));c.name+=' (copy)';const nid=newId();S.decks[nid]=c;S.cur=nid;save();render();}
+  if(a.dataset.act==='del'){
+    if(it.dataset.confirm!=='1'){it.dataset.confirm='1';a.textContent='Sure?';setTimeout(()=>{if(a.isConnected){a.textContent='✕';it.dataset.confirm='';}},3000);return;}
+    delete S.decks[id];if(S.cur===id){S.cur=Object.keys(S.decks)[0]||null;}if(!S.cur){const nid=newId();S.decks[nid]={name:'New deck',cards:{}};S.cur=nid;}save();render();}
+});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
+
+// ---------- start ----------
+loadState();initFilters();render();
+setTimeout(()=>fetchMissing(allNames()),300);
+}
+</script>
+</body></html>

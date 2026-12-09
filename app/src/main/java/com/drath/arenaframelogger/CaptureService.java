@@ -70,7 +70,7 @@ public class CaptureService extends Service {
     // Tuning
     private static final int LONG_SIDE = 1280;        // output width in landscape
     private static final int SIG_W = 48, SIG_H = 27;
-    private static final int KEEP_SESSIONS = 5;       // older zips in Downloads/ArenaLogger are deleted
+    private static final int KEEP_SESSIONS = 15;      // older zips in Downloads/ArenaLogger are deleted
 
     // Game mode: slow, only keep frames that changed.
     // Collection mode: fast and sharper, for scrolling through the collection screen.
