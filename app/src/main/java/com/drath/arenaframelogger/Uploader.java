@@ -130,6 +130,54 @@ final class Uploader {
         prefs(c).edit().putStringSet(KEY_UPLOADED, done).apply();
     }
 
+    /**
+     * Uploads a small file (e.g. a match result JSON) as a release asset. Blocking.
+     * Names must be unique; an existing asset with the same name (422) counts as done.
+     */
+    static void uploadBytes(Context c, String name, byte[] data, String contentType) throws Exception {
+        String token = prefs(c).getString(KEY_TOKEN, "").trim();
+        if (token.isEmpty()) throw new IllegalStateException("no GitHub token set");
+        long releaseId = releaseId(token);
+        URL url = new URL("https://uploads.github.com/repos/" + REPO + "/releases/" + releaseId
+                + "/assets?name=" + URLEncoder.encode(name, "UTF-8"));
+        HttpURLConnection h = (HttpURLConnection) url.openConnection();
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setConnectTimeout(20000);
+        h.setReadTimeout(60000);
+        h.setRequestProperty("Authorization", "Bearer " + token);
+        h.setRequestProperty("Accept", "application/vnd.github+json");
+        h.setRequestProperty("Content-Type", contentType);
+        h.setFixedLengthStreamingMode(data.length);
+        try (OutputStream out = h.getOutputStream()) {
+            out.write(data);
+        }
+        int code = h.getResponseCode();
+        String body = read(code >= 400 ? h.getErrorStream() : h.getInputStream());
+        h.disconnect();
+        if (code != 201 && code != 422) throw new IllegalStateException("HTTP " + code + " " + trim(body));
+    }
+
+    /**
+     * Uploads a match's current details (result, deck, note...) as result_<id>_<time>.json, so manual
+     * entries and corrections reach the games release. Runs on a background thread; never throws.
+     */
+    static void uploadResultAsync(Context c, org.json.JSONObject match) {
+        if (prefs(c).getString(KEY_TOKEN, "").trim().isEmpty()) return;
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try {
+                org.json.JSONObject copy = new org.json.JSONObject(match.toString());
+                copy.remove("zip");
+                copy.put("edited", System.currentTimeMillis());
+                String name = "result_" + match.optString("id") + "_" + System.currentTimeMillis() / 1000 + ".json";
+                uploadBytes(app, name, copy.toString(2).getBytes("UTF-8"), "application/json");
+            } catch (Exception e) {
+                Log.w(TAG, "result upload failed", e);
+            }
+        }).start();
+    }
+
     private static long releaseId(String token) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(
                 "https://api.github.com/repos/" + REPO + "/releases/tags/" + TAG_NAME).openConnection();

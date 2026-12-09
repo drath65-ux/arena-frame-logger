@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         TextView help = new TextView(this);
         help.setText("\nTap Start, allow screen capture (pick MTG Arena if offered), play, then tap Stop in the "
                 + "notification. The app reads life totals and the Victory/Defeat screen as you play; "
-                + "confirm the result afterwards. Only your last 5 zips are kept in Downloads/ArenaLogger.\n");
+                + "confirm the result afterwards. Only your last 15 zips are kept in Downloads/ArenaLogger.\n");
         help.setTextSize(14);
         root.addView(help);
 
@@ -202,6 +202,14 @@ public class MainActivity extends Activity {
         for (Button b : new Button[]{startBtn, stopBtn, shareBtn})
             buttons.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         root.addView(buttons);
+
+        LinearLayout extras = new LinearLayout(this);
+        extras.setOrientation(LinearLayout.HORIZONTAL);
+        Button manualBtn = button("+ Log game manually", v -> addManualMatch());
+        Button deckBtn = button("Deck builder", v -> startActivity(new Intent(this, DeckBuilderActivity.class)));
+        for (Button b : new Button[]{manualBtn, deckBtn})
+            extras.addView(b, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        root.addView(extras);
 
         status = new TextView(this);
         status.setTextSize(14);
@@ -337,6 +345,7 @@ public class MainActivity extends Activity {
 
         historyList.removeAllViews();
         SimpleDateFormat df = new SimpleDateFormat("MMM d  h:mm a", Locale.US);
+        all.sort((a, b) -> Long.compare(a.optLong("time"), b.optLong("time")));
         for (int i = all.size() - 1; i >= 0 && i >= all.size() - 50; i--) {
             JSONObject m = all.get(i);
             String r = m.optString("result", "?");
@@ -345,6 +354,7 @@ public class MainActivity extends Activity {
                     + m.optString("deck", "")
                     + (m.optString("opp").isEmpty() ? "" : "  vs " + m.optString("opp"))
                     + finalLife(m)
+                    + (m.optBoolean("manual") ? "   (manual)" : "")
                     + (m.optBoolean("reviewed") ? "" : "   (tap to confirm)");
             TextView t = new TextView(this);
             t.setText(line);
@@ -366,6 +376,31 @@ public class MainActivity extends Activity {
         return "   (" + me + " to " + opp + ")";
     }
 
+    /** A game played without recording: no frames, no life totals, just the result and notes. */
+    private void addManualMatch() {
+        try {
+            long now = System.currentTimeMillis();
+            String id = "manual_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date(now));
+            JSONObject m = new JSONObject();
+            m.put("id", id);
+            m.put("time", now);
+            m.put("durationSec", 0);
+            m.put("autoResult", "?");
+            m.put("result", "?");
+            m.put("deck", getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_LAST_DECK, ""));
+            m.put("opp", "");
+            m.put("note", "");
+            m.put("reviewed", false);
+            m.put("manual", true);
+            m.put("life", new JSONArray());
+            MatchStore.upsert(this, m);
+            loadHistory();
+            showMatch(id);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not add: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void showMatch(String id) {
         clearPending();
         JSONObject m = MatchStore.find(this, id);
@@ -379,8 +414,10 @@ public class MainActivity extends Activity {
 
         String auto = m.optString("autoResult", "?");
         TextView detected = new TextView(this);
-        detected.setText(auto.equals("W") ? "Screen reader saw: VICTORY"
-                : auto.equals("L") ? "Screen reader saw: DEFEAT" : "Screen reader didn't catch the result.");
+        boolean manual = m.optBoolean("manual");
+        detected.setText(manual ? "Logged by hand (no recording)."
+                : auto.equals("W") ? "Screen reader saw: VICTORY"
+                : auto.equals("L") ? "Screen reader saw: DEFEAT" : "Screen reader didn't catch the result. Check the screenshots.");
         box.addView(detected);
 
         RadioGroup result = new RadioGroup(this);
@@ -435,10 +472,19 @@ public class MainActivity extends Activity {
                 new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                         (int) (180 * getResources().getDisplayMetrics().density)));
 
-        Button share = new Button(this);
-        share.setText("Share this game's zip");
-        share.setOnClickListener(v -> shareZip(m.optString("zip", null)));
-        box.addView(share);
+        String zipUri = m.optString("zip", "");
+        if (!zipUri.isEmpty()) {
+            Button frames = new Button(this);
+            frames.setText("View screenshots");
+            frames.setOnClickListener(v -> startActivity(new Intent(this, FramesActivity.class)
+                    .putExtra(FramesActivity.EXTRA_ID, m.optString("id"))
+                    .putExtra(FramesActivity.EXTRA_ZIP, zipUri)));
+            box.addView(frames);
+            Button share = new Button(this);
+            share.setText("Share this game's zip");
+            share.setOnClickListener(v -> shareZip(zipUri));
+            box.addView(share);
+        }
 
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
@@ -458,6 +504,7 @@ public class MainActivity extends Activity {
                         m.put("note", note.getText().toString().trim());
                         m.put("reviewed", true);
                         MatchStore.upsert(this, m);
+                        Uploader.uploadResultAsync(this, m);
                         if (!deckName.isEmpty())
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_LAST_DECK, deckName).apply();
                     } catch (Exception ignored) {

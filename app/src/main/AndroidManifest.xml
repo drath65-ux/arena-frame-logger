@@ -33,6 +33,18 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <activity
+            android:name=".FramesActivity"
+            android:exported="false"
+            android:label="Screenshots" />
+
+        <activity
+            android:name=".DeckBuilderActivity"
+            android:exported="false"
+            android:label="Deck builder"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false">
