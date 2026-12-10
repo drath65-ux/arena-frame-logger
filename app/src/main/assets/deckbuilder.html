@@ -96,6 +96,7 @@ h3{margin:14px 0 6px;font-size:15px;color:var(--mute)}
   <div class="curve" id="curve"></div>
   <div class="muted" id="dcolors"></div>
   <div id="dlist"></div>
+  <div class="row" style="margin-top:14px"><button id="d-undo" hidden>Take this deck's cards back out of my collection</button></div>
 </section>
 
 <section class="view" id="v-decks">
@@ -103,7 +104,7 @@ h3{margin:14px 0 6px;font-size:15px;color:var(--mute)}
   <div id="decklist"></div>
   <h3>Collection</h3>
   <p class="muted" id="collinfo"></p>
-  <div class="row"><button id="k-untapped">Load Untapped export file</button><button id="k-refresh">Re-download card data</button></div>
+  <div class="row"><button id="k-untapped">Load Untapped export file</button><button id="k-refresh">Re-download card data</button><button id="k-reset">Reset collection</button></div>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
 </section>
 
@@ -258,17 +259,20 @@ function deckStats(){
 function renderDeck(){
   const d=deck(),st=deckStats();
   $('#dname').value=d.name;
+  $('#d-undo').hidden=!(d.added&&Object.keys(d.added).length);
   const pct=st.total?Math.round(st.lands/st.total*100):0;
   const over=Object.entries(d.cards).filter(([n,c])=>!BASICS.has(n)&&c.n>4).length;
   const illegal=Object.keys(d.cards).filter(n=>C[key(n)]&&!C[key(n)].std).length;
-  const short=Object.entries(d.cards).filter(([n,c])=>!BASICS.has(n)&&c.n>owned(n)).length;
+  const need={common:0,uncommon:0,rare:0,mythic:0};let short=0;
+  for(const [n,c] of Object.entries(d.cards)){if(BASICS.has(n))continue;const k=Math.max(0,c.n-owned(n));if(!k)continue;short+=k;const r=(C[key(n)]||{}).r;if(r in need)need[r]+=k;}
+  const needTxt=short?'Wildcards needed: '+Object.entries(need).filter(([,v])=>v).map(([r,v])=>v+' '+r).join(', '):'';
   $('#dstats').innerHTML=[
     [st.total,'cards',st.total<60],[st.lands+' · '+pct+'%','lands',st.total&&(pct<34||pct>44)],
-    [illegal,'not Standard',illegal>0],[short,'need crafting',short>0]].map(([v,l,b])=>`<div class="stat ${b?'bad':''}"><b>${v}</b>${l}</div>`).join('');
+    [illegal,'not Standard',illegal>0],[short,'copies to craft',short>0]].map(([v,l,b])=>`<div class="stat ${b?'bad':''}"><b>${v}</b>${l}</div>`).join('');
   const mx=Math.max(1,...st.curve);
   $('#curve').innerHTML=st.curve.map((v,i)=>`<div style="height:${v/mx*100}%"><i>${v||''}</i><span>${i===7?'7+':i}</span></div>`).join('');
   const cols=Object.entries(st.colors).filter(([,v])=>v);
-  $('#dcolors').innerHTML=(cols.length?'Color symbols in costs: '+cols.map(([k,v])=>`<span class="pip p${k}">${k}</span> ${v}`).join('  '):'')+(over?` · <span class="flag bad">${over} card(s) over 4 copies</span>`:'');
+  $('#dcolors').innerHTML=(needTxt?`<div style="margin-bottom:6px;color:var(--warn)">${needTxt}</div>`:'')+(cols.length?'Color symbols in costs: '+cols.map(([k,v])=>`<span class="pip p${k}">${k}</span> ${v}`).join('  '):'')+(over?` · <span class="flag bad">${over} card(s) over 4 copies</span>`:'');
   const groups={};
   for(const [n,c] of Object.entries(d.cards)){
     const m=C[key(n)];const T=m?(['Creature','Planeswalker','Instant','Sorcery','Enchantment','Artifact','Battle','Land'].find(t=>m.t.includes(t))||'Other'):'Unknown';
@@ -332,9 +336,13 @@ function exportDeck(d){
   return 'Deck\n'+lines.join('\n');
 }
 function addToCollection(cards){
-  let added=0;
-  for(const [n,c] of Object.entries(cards)){if(BASICS.has(n))continue;const have=S.coll[n]||0,want=Math.min(4,c.n);if(want>have){S.coll[n]=want;added+=want-have;}}
+  const added={};
+  for(const [n,c] of Object.entries(cards)){if(BASICS.has(n))continue;const have=S.coll[n]||0,want=Math.min(4,c.n);if(want>have){S.coll[n]=want;added[n]=want-have;}}
   return added;
+}
+function undoAdded(d){
+  for(const [n,k] of Object.entries(d.added||{}))S.coll[n]=Math.max(0,(S.coll[n]||0)-k);
+  delete d.added;save();render();
 }
 
 // ---------- sheets ----------
@@ -357,7 +365,8 @@ function cardSheet(n){
   };
 }
 function pasteSheet(){
-  openSheet(`<h2 style="margin:4px 0">Paste a deck</h2><p class="muted">In Arena, open the deck and use Export, then paste it here. Any cards you don't have recorded get added to your collection.</p>
+  openSheet(`<h2 style="margin:4px 0">Paste a deck</h2><p class="muted">In Arena, open the deck and use Export, then paste it here.</p>
+  <label class="row" style="gap:10px;align-items:flex-start"><input type="checkbox" id="p-own" style="width:22px;height:22px;margin-top:2px"><span>I own every card in this deck: add any missing ones to my collection.<br><span class="muted">Leave this off for decks you're planning to craft, so "need crafting" stays accurate.</span></span></label>
   <input type="text" id="p-name" placeholder="Deck name" style="width:100%;margin-bottom:8px">
   <textarea id="p-text" placeholder="Deck&#10;4 Reassembling Skeleton (FDN) 182&#10;..."></textarea>
   <div class="row" style="margin-top:8px"><button class="pri" data-s="go">Save deck</button><button data-s="file">Open a .txt file</button><button data-s="close">Cancel</button></div>`);
@@ -368,8 +377,10 @@ function pasteSheet(){
       const cards=parseDeck($('#p-text').value);const n=Object.keys(cards).length;
       if(!n){A.toast('No cards found in that text');return;}
       const id=newId();S.decks[id]={name:$('#p-name').value.trim()||'Pasted deck',cards};S.cur=id;
-      const added=addToCollection(cards);save();closeSheet();
-      A.toast(`Saved ${Object.values(cards).reduce((s,c)=>s+c.n,0)} cards${added?`, added ${added} copies to your collection`:''}`);
+      let addedN=0;
+      if($('#p-own').checked){const added=addToCollection(cards);addedN=Object.values(added).reduce((s,v)=>s+v,0);if(addedN)S.decks[id].added=added;}
+      save();closeSheet();
+      A.toast(`Saved ${Object.values(cards).reduce((s,c)=>s+c.n,0)} cards${addedN?`, added ${addedN} copies to your collection`:''}`);
       fetchMissing(Object.keys(cards));setTab('deck');
     }
   };
@@ -415,10 +426,16 @@ $('#dlist').addEventListener('click',e=>{const l=e.target.closest('.line'),a=e.t
   if(a.dataset.act==='minus')add(n,-1);else if(a.dataset.act==='plus')add(n,1);else cardSheet(n);});
 $('#dname').addEventListener('change',e=>{deck().name=e.target.value.trim()||'Untitled deck';save();render();});
 $('#d-export').addEventListener('click',()=>A.copy(exportDeck(deck())));
+$('#d-undo').addEventListener('click',()=>{undoAdded(deck());A.toast('Removed the copies this deck added');});
 $('#k-new').addEventListener('click',()=>{const id=newId();S.decks[id]={name:'New deck',cards:{}};S.cur=id;save();setTab('deck');});
 $('#k-paste').addEventListener('click',pasteSheet);
 $('#k-untapped').addEventListener('click',()=>{fileMode='untapped';$('#file').click();});
 $('#k-refresh').addEventListener('click',()=>fetchMissing(allNames(),true));
+$('#k-reset').addEventListener('click',e=>{const b=e.currentTarget;
+  if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='Tap again to reset';setTimeout(()=>{b.dataset.confirm='';b.textContent='Reset collection';},4000);return;}
+  let seed={};try{seed=JSON.parse(A.asset('collection_seed.json')||'{}')}catch(err){}
+  S.coll=seed;for(const d of Object.values(S.decks))delete d.added;save();b.dataset.confirm='';b.textContent='Reset collection';
+  A.toast('Collection reset to the Nov 11 export. Load a newer Untapped file or paste decks you own to update it.');render();});
 $('#decklist').addEventListener('click',e=>{const it=e.target.closest('.deckitem'),a=e.target.closest('[data-act]');if(!it||!a)return;const id=it.dataset.id;
   if(a.dataset.act==='open'){S.cur=id;save();setTab('deck');}
   if(a.dataset.act==='copy'){const c=JSON.parse(JSON.stringify(S.decks[id]));c.name+=' (copy)';const nid=newId();S.decks[nid]=c;S.cur=nid;save();render();}
@@ -429,7 +446,9 @@ $('#decklist').addEventListener('click',e=>{const it=e.target.closest('.deckitem
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet();});
 
 // ---------- start ----------
-loadState();initFilters();render();
+loadState();
+if(!S.v){S.v=2;save();if(Object.keys(S.decks).length>1||Object.values(S.decks).some(d=>Object.keys(d.cards).length))setTimeout(()=>A.toast('Fixed: pasting no longer adds cards you don\'t own. If a pasted deck padded your collection, use My decks → Reset collection.'),800);}
+initFilters();render();
 setTimeout(()=>fetchMissing(allNames()),300);
 }
 </script>
